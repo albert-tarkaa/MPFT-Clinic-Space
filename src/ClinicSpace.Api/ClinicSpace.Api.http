@@ -1,6 +1,0 @@
-@ClinicSpace.Api_HostAddress = http://localhost:5027
-
-GET {{ClinicSpace.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
