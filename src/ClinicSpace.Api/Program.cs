@@ -1,4 +1,16 @@
+using ClinicSpace.Api.Data;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
+var connectionString = config.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default is not set. See README.");
+
+// ---------- Data ----------
+builder.Services.AddDbContext<ClinicSpaceDbContext>(o => o.UseSqlServer(connectionString, sql =>
+    sql.EnableRetryOnFailure(3)));   // transient-fault retry (e.g. DB may still starting)
+
 
 // Add services to the container.
 
