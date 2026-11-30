@@ -1,5 +1,6 @@
 using ClinicSpace.Api.Contracts;
 using ClinicSpace.Api.Data;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,6 +8,7 @@ namespace ClinicSpace.Api.Controllers;
 
 [ApiController]
 [Route("api/regions")]
+[Authorize]
 public sealed class RegionsController(ClinicSpaceDbContext db) : ControllerBase
 {
     /// <summary>The whole Region -> Site -> Building tree, for the dependent dropdowns.</summary>
