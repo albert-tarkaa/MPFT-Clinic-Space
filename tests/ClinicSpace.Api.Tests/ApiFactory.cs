@@ -7,6 +7,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using System.Net.Http.Json;
+using ClinicSpace.Api.Contracts;
 
 namespace ClinicSpace.Api.Tests;
 
@@ -17,10 +19,17 @@ namespace ClinicSpace.Api.Tests;
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
+    public const string Password = "Test-Password-1";
+    public const string RequesterEmail = "riley.requester@example.test";
+    public const string AdminEmail = "pat.admin@example.test";
+    public const string DisabledEmail = "dana.disabled@example.test";
+    public const string LeaverEmail = "lee.leaver@example.test"; 
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // Program.cs refuses to start without a connection string. It is never used, because the
-        // DbContext is replaced below.
+        // The real API's Program.cs configures a SQL Server DbContext. This test factory replaces it with an in-memory one.
+       
+        builder.UseSetting("Jwt:Key", "test-only-signing-key-0123456789-abcdefghij");
         builder.UseSetting("ConnectionStrings:Default", "Server=unused");
 
         var databaseName = Guid.NewGuid().ToString();   // a fresh in-memory database per factory
@@ -28,6 +37,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<DbContextOptions<ClinicSpaceDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<ClinicSpaceDbContext>>();
+            // The in-memory database is not shared between factories, so each test class gets a fresh one.
             services.AddDbContext<ClinicSpaceDbContext>(o => o.UseInMemoryDatabase(databaseName));
         });
     }
@@ -37,6 +47,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         var host = base.CreateHost(builder);
         Seed(host.Services);
         return host;
+    }
+
+    // <summary>A client that has already signed in. It keeps the session cookie, like a browser tab.</summary>
+    public async Task<HttpClient> CreateSignedInClientAsync(string email = RequesterEmail)
+    {
+        var client = CreateClient();
+        var response = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(email, Password));
+        response.EnsureSuccessStatusCode();
+        return client;
     }
 
     // Deliberately inserted out of alphabetical order, so the sorting tests mean something.
@@ -63,6 +82,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 Name = "Derbyshire",
                 Sites = [new Site { Name = "Derby Hub", Buildings = [new Building { Name = "Fern House" }] }],
             });
+
+            // Work factor 4 is the minimum: the tests stay fast. The login code verifies any bcrypt hash.
+            var hash = BCrypt.Net.BCrypt.HashPassword(Password, 4);
+            db.Users.AddRange(
+            new User { Name = "Riley Requester", Email = RequesterEmail, PasswordHash = hash, Role = RoleType.Requester },
+            new User { Name = "Pat Admin", Email = AdminEmail, PasswordHash = hash, Role = RoleType.Admin },
+            new User { Name = "Dana Disabled", Email = DisabledEmail, PasswordHash = hash, Role = RoleType.Requester, IsActive = false },
+            new User { Name = "Lee Leaver", Email = LeaverEmail, PasswordHash = hash, Role = RoleType.Requester });
         db.SaveChanges();
     }
 }

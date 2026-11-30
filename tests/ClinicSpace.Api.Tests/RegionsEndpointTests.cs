@@ -7,12 +7,12 @@ namespace ClinicSpace.Api.Tests;
 // IClassFixture: xUnit builds one ApiFactory (one running API) and shares it with every test in the class.
 public sealed class RegionsEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private readonly HttpClient _client = factory.CreateClient();
-
+    
     [Fact]
     public async Task GetAll_ReturnsOk_WithTheWholeTree()
     {
-        var response = await _client.GetAsync("/api/regions");
+        var client = await factory.CreateSignedInClientAsync();
+        var response = await client.GetAsync("/api/regions");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var regions = await response.Content.ReadFromJsonAsync<List<RegionDto>>();
@@ -25,7 +25,8 @@ public sealed class RegionsEndpointTests(ApiFactory factory) : IClassFixture<Api
     [Fact]
     public async Task GetAll_SortsRegionsSitesAndBuildingsByName()
     {
-        var regions = await _client.GetFromJsonAsync<List<RegionDto>>("/api/regions");
+        var client = await factory.CreateSignedInClientAsync();
+        var regions = await client.GetFromJsonAsync<List<RegionDto>>("/api/regions");
 
         Assert.NotNull(regions);
         Assert.Equal(["Derbyshire", "Staffordshire"], regions.Select(r => r.Name));
@@ -40,10 +41,19 @@ public sealed class RegionsEndpointTests(ApiFactory factory) : IClassFixture<Api
     [Fact]
     public async Task GetAll_UsesCamelCaseJsonNames()
     {
-        var json = await _client.GetStringAsync("/api/regions");
+        var client = await factory.CreateSignedInClientAsync();
+        var json = await client.GetStringAsync("/api/regions");
 
         Assert.Contains("\"sites\"", json);
         Assert.Contains("\"buildings\"", json);
         Assert.DoesNotContain("\"Sites\"", json);
+    }
+
+    [Fact]
+    public async Task GetAll_WithoutSigningIn_Returns401()
+    {
+        var response = await factory.CreateClient().GetAsync("/api/regions");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }
