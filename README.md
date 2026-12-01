@@ -2,9 +2,9 @@
 
 MPFT Clinic Space is an app to support staff in requesting clinical areas, and admin staff in processing those requests.
 
-This is still in development, to use a React frontend.
+This repository holds the back-end API (ASP.NET Core, .NET 10) with its tests, and a React front end in [web/](web). The database is SQL Server. The back end (database, API and a catch-all mail server) runs in Docker, so a machine needs nothing but Docker to try the API. The front end runs with Node.
 
-This repository holds the back-end API (ASP.NET Core, .NET 10) and its tests. The database is SQL Server. The whole stack (database, API and a catch-all mail server) runs in Docker, so a machine needs nothing but Docker to try it.
+The front end is still in development. So far it has sign-in, role-based routing and placeholder pages for requesters and admins.
 
 ## Contents
 
@@ -12,6 +12,7 @@ This repository holds the back-end API (ASP.NET Core, .NET 10) and its tests. Th
 - [Prerequisites](#prerequisites)
 - [Quick start (Docker)](#quick-start-docker)
 - [Running without Docker for the API](#running-without-docker-for-the-api)
+- [Front end (web)](#front-end-web)
 - [Docker services](#docker-services)
 - [API documentation with Scalar](#api-documentation-with-scalar)
 - [API endpoints](#api-endpoints)
@@ -57,6 +58,7 @@ Key design decisions:
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or any Docker engine with Compose). This is all you need for the quick start.
 - [.NET 10 SDK](https://dotnet.microsoft.com/download), only if you want to run the API or tests outside Docker.
+- [Node.js](https://nodejs.org/) 22 (see `web/.nvmrc`), only for the front end.
 
 ## Quick start (Docker)
 
@@ -120,6 +122,34 @@ To run the API from the .NET SDK with only the database in Docker:
 
 New migrations: `dotnet ef migrations add <Name> --project src/ClinicSpace.Api`. `db-init` applies them on the next `docker compose up --build`.
 
+## Front end (web)
+
+The front end is a React 19 + TypeScript app built with Vite, using React Router. It lives in [web/](web).
+
+1. Start the API first (see [Quick start](#quick-start-docker)); it must be on `http://localhost:8080`.
+2. Then:
+
+   ```bash
+   cd web
+   npm install
+   npm run dev
+   ```
+
+3. Open http://localhost:5173 and sign in with a seeded user.
+
+| Script | Purpose |
+|--------|---------|
+| `npm run dev` | Dev server on port 5173 (fails if the port is taken, because the API only allows that origin). |
+| `npm run build` | Type-check and build for production. |
+| `npm run lint` | Run ESLint. |
+| `npm run preview` | Serve the production build locally. |
+
+How it works:
+
+- **Same origin.** The Vite dev server proxies `/api` to `http://localhost:8080`, so the page and the API share one origin. The `HttpOnly`, `SameSite=Strict` session cookie then works with no CORS setup.
+- **One API client.** `src/api.ts` wraps `fetch`, sends `X-Requested-With: ClinicSpace` on every call (needed for [CSRF protection](#security)) and turns error responses into an `ApiError`.
+- **Auth.** `AuthProvider` restores the session with `GET /api/auth/me` on page load. `RequireRole` guards routes: `/requests` for Requesters and `/admin` for Admins. `/` redirects each person to their own area.
+
 ## Docker services
 
 [docker-compose.yml](docker-compose.yml) defines:
@@ -172,18 +202,7 @@ if (app.Environment.IsDevelopment())
 
 If you get a `401`, log in again (the token lasts 60 minutes by default) and check that the login response had a `Set-Cookie` header.
 
-### Using curl instead
 
-```bash
-# log in and save the cookie
-curl -i -c cookies.txt -X POST http://localhost:8080/api/auth/login \
-  -H "Content-Type: application/json" -H "X-Requested-With: ClinicSpace" \
-  -d '{"email":"<seeded email>","password":"<password>"}'
-
-curl -b cookies.txt http://localhost:8080/api/auth/me
-curl -b cookies.txt http://localhost:8080/api/regions
-curl -b cookies.txt -c cookies.txt -X POST -H "X-Requested-With: ClinicSpace" http://localhost:8080/api/auth/logout
-```
 
 ## API endpoints
 
@@ -258,6 +277,13 @@ dotnet test --filter "FullyQualifiedName~Auth"
 │   ├── Migrations/             EF Core migrations
 │   ├── Services/               RequestService and exceptions
 │   └── Program.cs              service and pipeline setup
+├── web/                        React + TypeScript + Vite front end
+│   └── src/
+│       ├── api.ts              fetch wrapper and ApiError
+│       ├── App.tsx             routes
+│       ├── Components/         layout
+│       ├── Features/Auth/      login, auth context, role guard
+│       └── Pages/              placeholder pages
 └── tests/ClinicSpace.Api.Tests/
     ├── ApiFactory.cs
     ├── AuthEndpointTests.cs
