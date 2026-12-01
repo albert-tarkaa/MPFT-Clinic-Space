@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { User } from './types'
+import type { User } from '../../libs/User/types'
 
 export interface AuthState {
     user: User | null

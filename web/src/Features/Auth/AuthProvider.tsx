@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../../api'
 import { AuthContext, type AuthState } from './Auth-context'
-import type { Session, User } from './types'
+import type { Session, User } from '../../libs/User/types'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null)

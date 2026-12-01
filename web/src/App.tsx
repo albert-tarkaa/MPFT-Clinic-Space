@@ -4,7 +4,10 @@ import { useAuth } from './Features/Auth/Auth-context'
 import { Layout } from './Components/Layout'
 import { RequireRole } from './Features/Auth/RequireRole'
 import { LoginPage } from './Features/Auth/Login'
-import { AdminRequestsPage, MyRequestsPage } from './Pages/PlaceHolders'
+import { AdminRequestsPage } from './Pages/PlaceHolders'
+import { RequestDetailPage } from './Features/Requests/RequestDetailPage'
+import { NewRequestPage } from './Features/Requests/NewRequestPage'
+import { MyRequestsPage } from './Features/Requests/MyRequestsPage'
 
 // "/" sends each person to their own area.
 function Home() {
@@ -23,6 +26,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireRole role="Requester" />}>
             <Route path="/requests" element={<MyRequestsPage />} />
+            <Route path="/requests/new" element={<NewRequestPage />} />
+            <Route path="/requests/:id" element={<RequestDetailPage backTo="/requests" />} />
           </Route>
           <Route element={<RequireRole role="Admin" />}>
             <Route path="/admin" element={<AdminRequestsPage />} />

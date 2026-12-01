@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router'
 import { useAuth } from './Auth-context'
-import type { Role } from './types'
+import type { Role } from '../../libs/User/types'
 
 export function RequireRole({ role }: { role: Role }) {
     const { user, loading } = useAuth()

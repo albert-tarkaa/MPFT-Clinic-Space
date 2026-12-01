@@ -1,6 +1,6 @@
 // The one place the front end talks to the API.
 
-/** The shape of the API's error bodies (RFC 9457 problem+json). */
+/** The shape of the API's error bodies */
 export interface ProblemDetails {
     title?: string
     detail?: string
