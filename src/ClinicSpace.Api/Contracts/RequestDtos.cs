@@ -55,4 +55,10 @@ public sealed record RequestDetailDto(
     string? ReviewedByName, DateTime? ReviewedAtUtc,
     DateTime CreatedAtUtc);
 
+/// <summary>What an admin sends to decide a request. Only Accepted or Rejected are allowed (checked in the service).</summary>
+public sealed class DecisionDto
+{
+    [Required] public RequestStatusType? Decision { get; init; }
+}
+
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);

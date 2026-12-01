@@ -28,4 +28,14 @@ public sealed class RequestsController(RequestService requests) : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<RequestDetailDto> Get(int id, CancellationToken ct) =>
         await requests.GetAsync(id, UserId, User.IsInRole(nameof(RoleType.Admin)), ct);
+
+
+    [HttpGet, Authorize(Roles = nameof(RoleType.Admin))]
+    public Task<PagedResult<RequestSummaryDto>> List(
+        RequestStatusType? status, string? sort, bool desc = true, int page = 1, int pageSize = 20, CancellationToken ct = default) =>
+        requests.ListAllAsync(status, sort, desc, page, pageSize, ct);
+
+    [HttpPost("{id:int}/decision"), Authorize(Roles = nameof(RoleType.Admin))]
+    public async Task<RequestDetailDto> Decide(int id, DecisionDto dto, CancellationToken ct) =>
+        await requests.DecideAsync(id, UserId, dto.Decision!.Value, ct);
 }

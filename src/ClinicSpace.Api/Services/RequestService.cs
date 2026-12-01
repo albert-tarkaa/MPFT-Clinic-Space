@@ -75,6 +75,67 @@ public sealed class RequestService(ClinicSpaceDbContext db, TimeProvider clock)
         return await Detail(query).SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Request not found.");
     }
 
+    // Admin
+
+    /// <summary>All requests, for admins. Filter by status, sort by a whitelisted column, page the result.</summary>
+    public async Task<PagedResult<RequestSummaryDto>> ListAllAsync(
+        RequestStatusType? status, string? sort, bool descending, int page, int pageSize, CancellationToken ct)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+
+        var query = db.ClinicalSpaceRequests.AsNoTracking().AsQueryable();
+        if (status is not null) query = query.Where(r => r.Status == status);
+
+        // Only these names are accepted, so a client can never choose an arbitrary column.
+        IOrderedQueryable<ClinicalSpaceRequest> ordered = (sort?.ToLowerInvariant()) switch
+        {
+            null or "" or "created" => descending ? query.OrderByDescending(r => r.CreatedAtUtc) : query.OrderBy(r => r.CreatedAtUtc),
+            "start" => descending ? query.OrderByDescending(r => r.StartUtc) : query.OrderBy(r => r.StartUtc),
+            "status" => descending ? query.OrderByDescending(r => r.Status) : query.OrderBy(r => r.Status),
+            "requester" => descending ? query.OrderByDescending(r => r.Requester.Name) : query.OrderBy(r => r.Requester.Name),
+            _ => throw new ValidationFailedException(new Dictionary<string, string[]> { ["sort"] = ["Sort must be created, start, status or requester."] }),
+        };
+        ordered = descending ? ordered.ThenByDescending(r => r.RequestId) : ordered.ThenBy(r => r.RequestId);   // stable paging
+
+        var total = await ordered.CountAsync(ct);
+        var items = await ordered.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(r => new RequestSummaryDto(
+                r.RequestId, r.Status, r.Requester.Name,
+                r.Building.Site.Region.Name, r.Building.Site.Name, r.Building.Name,
+                r.StartUtc, r.EndUtc, r.CreatedAtUtc))
+            .ToListAsync(ct);
+        return new PagedResult<RequestSummaryDto>(items, total, page, pageSize);
+    }
+
+    public async Task<RequestDetailDto> DecideAsync(int id, int adminId, RequestStatusType decision, CancellationToken ct)
+    {
+        if (decision is not (RequestStatusType.Accepted or RequestStatusType.Rejected))
+            throw new ValidationFailedException(new Dictionary<string, string[]> { ["Decision"] = ["Decision must be Accepted or Rejected."] });
+
+        var r = await db.ClinicalSpaceRequests.FirstOrDefaultAsync(x => x.RequestId == id, ct)
+                ?? throw new NotFoundException("Request not found.");
+        if (r.Status != RequestStatusType.Submitted)
+            throw new ConflictException($"This request has already been {r.Status.ToString().ToLowerInvariant()}.");
+
+        var now = Now();
+        r.Status = decision;
+        r.ReviewedByUserId = adminId;
+        r.ReviewedAtUtc = now;
+        r.UpdatedAtUtc = now;
+        try
+        {
+            // EF puts RowVersion in the UPDATE's WHERE clause. If another admin saved first, no row matches and EF throws.
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("This request was changed by someone else. Refresh and try again.");
+        }
+
+        return await Detail(db.ClinicalSpaceRequests.AsNoTracking().Where(x => x.RequestId == id)).SingleAsync(ct);
+    }
+
     private static IQueryable<RequestDetailDto> Detail(IQueryable<ClinicalSpaceRequest> q) =>
         q.Select(r => new RequestDetailDto(
             r.RequestId, r.Status, r.Requester.Name, r.Requester.Email,
