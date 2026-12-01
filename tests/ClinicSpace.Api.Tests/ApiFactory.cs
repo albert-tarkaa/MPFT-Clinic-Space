@@ -23,15 +23,25 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public const string RequesterEmail = "riley.requester@example.test";
     public const string AdminEmail = "pat.admin@example.test";
     public const string DisabledEmail = "dana.disabled@example.test";
-    public const string LeaverEmail = "lee.leaver@example.test"; 
+    public const string LeaverEmail = "lee.leaver@example.test";
 
+    public const string AllowedOrigin = "http://localhost:5173";
+
+    // Every client behaves like the real front end, which sends the CSRF header on all requests.
+    // CSRF tests remove it to prove the API refuses requests without it.
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("X-Requested-With", "ClinicSpace");
+    }
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // The real API's Program.cs configures a SQL Server DbContext. This test factory replaces it with an in-memory one.
-       
+
         builder.UseSetting("Jwt:Key", "test-only-signing-key-0123456789-abcdefghij");
         builder.UseSetting("ConnectionStrings:Default", "Server=unused");
-
+        builder.UseSetting("Security:AllowedOrigins:0", AllowedOrigin);
+        
         var databaseName = Guid.NewGuid().ToString();   // a fresh in-memory database per factory
         builder.ConfigureServices(services =>
         {

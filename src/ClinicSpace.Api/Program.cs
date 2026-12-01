@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
+using ClinicSpace.Api.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -67,6 +68,8 @@ builder.Services.AddControllers()
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
+var allowedOrigins = config.GetSection("Security:AllowedOrigins").Get<string[]>() ?? ["http://localhost:5173"];
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -78,6 +81,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseCsrfProtection(allowedOrigins);   // before authentication: forged requests are rejected without even reading the cookie
 app.UseAuthentication();
 app.UseAuthorization();
 
