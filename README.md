@@ -224,7 +224,7 @@ If you get a `401`, log in again (the token lasts 60 minutes by default) and che
 | GET | `/api/requests/mine` | Requester | Lists the signed-in requester's own requests. |
 | GET | `/api/requests/{id}` | Signed in | Request detail. |
 | GET | `/api/requests` | Admin | Paged list of all requests with status filter, sort and `page` / `pageSize`. |
-| POST | `/api/requests/{id}/decision` | Admin | Accepts or rejects a request (`{"decision":"Accepted"}` or `"Rejected"`). Emails the requester and the budget holder. |
+| POST | `/api/requests/{id}/decision` | Admin | Accepts or rejects a request (`{"decision":"Accepted"}` or `"Rejected"`). Emails the requester |
 
 - A failed login returns the same `401` message for an unknown email, a wrong password and a disabled account.
 - Token settings (`Issuer`, `Audience`, `ExpiryMinutes`) are in `appsettings.json` under `Jwt`. The signing key is never committed.
@@ -240,7 +240,7 @@ If you get a `401`, log in again (the token lasts 60 minutes by default) and che
 
 ## Email notifications
 
-When an admin decides a request, an email goes to the requester and the budget holder. The sender is chosen by `Email:Mode`:
+When an admin decides a request, an email goes to the requester. The sender is chosen by `Email:Mode`:
 
 | Mode | Behaviour |
 |------|-----------|
