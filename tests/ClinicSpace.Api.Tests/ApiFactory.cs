@@ -24,6 +24,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public const string AdminEmail = "pat.admin@example.test";
     public const string DisabledEmail = "dana.disabled@example.test";
     public const string LeaverEmail = "lee.leaver@example.test";
+    public const string OtherRequesterEmail = "sam.other@example.test";
 
     public const string AllowedOrigin = "http://localhost:5173";
 
@@ -41,7 +42,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Key", "test-only-signing-key-0123456789-abcdefghij");
         builder.UseSetting("ConnectionStrings:Default", "Server=unused");
         builder.UseSetting("Security:AllowedOrigins:0", AllowedOrigin);
-        
+
         var databaseName = Guid.NewGuid().ToString();   // a fresh in-memory database per factory
         builder.ConfigureServices(services =>
         {
@@ -59,7 +60,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         return host;
     }
 
-    // <summary>A client that has already signed in. It keeps the session cookie, like a browser tab.</summary>
+    /// <summary>A client that has already signed in. It keeps the session cookie, like a browser tab.</summary>
     public async Task<HttpClient> CreateSignedInClientAsync(string email = RequesterEmail)
     {
         var client = CreateClient();
@@ -99,6 +100,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             new User { Name = "Riley Requester", Email = RequesterEmail, PasswordHash = hash, Role = RoleType.Requester },
             new User { Name = "Pat Admin", Email = AdminEmail, PasswordHash = hash, Role = RoleType.Admin },
             new User { Name = "Dana Disabled", Email = DisabledEmail, PasswordHash = hash, Role = RoleType.Requester, IsActive = false },
+            new User { Name = "Sam Other", Email = OtherRequesterEmail, PasswordHash = hash, Role = RoleType.Requester },
             new User { Name = "Lee Leaver", Email = LeaverEmail, PasswordHash = hash, Role = RoleType.Requester });
         db.SaveChanges();
     }
