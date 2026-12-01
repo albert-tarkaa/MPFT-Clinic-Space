@@ -1,0 +1,8 @@
+**/bin
+**/obj
+**/node_modules
+.git
+.env
+sent-emails
+*.xlsx
+.DS_Store
