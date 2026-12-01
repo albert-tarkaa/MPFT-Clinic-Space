@@ -1,22 +1,35 @@
-import { useEffect, useState } from 'react'
-import { api, ApiError } from './api'
+import { Navigate, Route, Routes } from 'react-router'
+import { AuthProvider } from './Features/Auth/AuthProvider'
+import { useAuth } from './Features/Auth/Auth-context'
+import { Layout } from './Components/Layout'
+import { RequireRole } from './Features/Auth/RequireRole'
+import { LoginPage } from './Features/Auth/Login'
+import { AdminRequestsPage, MyRequestsPage } from './Pages/PlaceHolders'
 
-// Step 1 only: proves the page can reach the API through the proxy. Replaced by the real app in step 2.
+// "/" sends each person to their own area.
+function Home() {
+  const { user, loading } = useAuth()
+  if (loading) return <p className="muted">Loading...</p>
+  if (!user) return <Navigate to="/login" replace />
+  return <Navigate to={user.role === 'Admin' ? '/admin' : '/requests'} replace />
+}
+
 export default function App() {
-  const [status, setStatus] = useState('checking...')
-
-  useEffect(() => {
-    api('/api/auth/me')
-      .then(() => setStatus('API reachable, signed in'))
-      .catch((e: { status: number }) =>
-        setStatus(e instanceof ApiError && e.status === 401 ? 'API reachable, not signed in (401)' : 'API not reachable'),
-      )
-  }, [])
-
   return (
-    <main>
-      <h1>MPFT Clinic Space</h1>
-      <p>{status}</p>
-    </main>
+    <AuthProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route element={<RequireRole role="Requester" />}>
+            <Route path="/requests" element={<MyRequestsPage />} />
+          </Route>
+          <Route element={<RequireRole role="Admin" />}>
+            <Route path="/admin" element={<AdminRequestsPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </AuthProvider>
   )
 }
