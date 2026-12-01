@@ -4,7 +4,6 @@ MPFT Clinic Space is an app to support staff in requesting clinical areas, and a
 
 This repository holds the back-end API (ASP.NET Core, .NET 10) with its tests, and a React front end in [web/](web). The database is SQL Server. The back end (database, API and a catch-all mail server) runs in Docker, so a machine needs nothing but Docker to try the API. The front end runs with Node.
 
-The front end is still in development. So far it has sign-in, role-based routing and placeholder pages for requesters and admins.
 
 ## Contents
 
@@ -93,7 +92,14 @@ Key design decisions:
    | Scalar API docs | http://localhost:8080/scalar/v1 |
    | Sent emails (Mailpit) | http://localhost:8025 |
 
-Seed data (regions, sites, buildings and users) comes from the exercise spreadsheet. Passwords are stored as bcrypt hashes; the plaintext values are not kept in this repository. They are in `db/Practical Exercise Data - Applications Developer B6.xlsx`.
+Seed data (regions, sites, buildings and users) comes from the exercise spreadsheet. Passwords are stored as bcrypt hashes. The other seeded users are listed in `db/Practical Exercise Data - Applications Developer B6.xlsx`.
+
+**Test accounts** (demo values from the spreadsheet, for local use only):
+
+| Role | Email | Password |
+|------|-------|----------|
+| Admin | `pat.jones@example.nhs.uk` | `AdminPass!23` |
+| Requester | `riley.green@example.nhs.uk` | `Password123!` |
 
 The Compose file runs the API with `ASPNETCORE_ENVIRONMENT=Development` so that Scalar is served and the login cookie works over plain `http://localhost`. This is for local demos only.
 
@@ -136,6 +142,8 @@ The front end is a React 19 + TypeScript app built with Vite, using React Router
    ```
 
 3. Open http://localhost:5173 and sign in with a seeded user.
+
+> **Use `localhost` consistently.** The session cookie is per host name, so signing in on `localhost` does not sign you in on `127.0.0.1`. The API's allowed origin is also `http://localhost:5173`, so open the app on `localhost`, not `127.0.0.1`.
 
 | Script | Purpose |
 |--------|---------|
