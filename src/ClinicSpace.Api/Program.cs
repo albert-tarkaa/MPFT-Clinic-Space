@@ -1,3 +1,4 @@
+using Microsoft.OpenApi;
 using System.Text;
 using ClinicSpace.Api.Data;
 using ClinicSpace.Api.Auth;
@@ -7,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
 using ClinicSpace.Api.Infrastructure;
+using ClinicSpace.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -61,22 +63,42 @@ builder.Services.AddOptions<JwtOptions>().Bind(config.GetSection("Jwt"))
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<RequestService>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
 //builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
+{
+    // Declares X-Requested-With as an API-key header so Scalar can send it on every request.
+    doc.Components ??= new OpenApiComponents();
+    doc.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+    doc.Components.SecuritySchemes["CsrfHeader"] = new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header,
+        Name = CsrfProtectionMiddleware.HeaderName
+    };
+    doc.Security ??= new List<OpenApiSecurityRequirement>();
+    doc.Security.Add(new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("CsrfHeader", doc)] = [] });
+    return Task.CompletedTask;
+}));
 
 var allowedOrigins = config.GetSection("Security:AllowedOrigins").Get<string[]>() ?? ["http://localhost:5173"];
 
 var app = builder.Build();
+app.UseExceptionHandler(); 
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapScalarApiReference(options => options
+        .AddApiKeyAuthentication("CsrfHeader", scheme => scheme.Value = CsrfProtectionMiddleware.HeaderValue));
 }
 
 app.UseHttpsRedirection();
