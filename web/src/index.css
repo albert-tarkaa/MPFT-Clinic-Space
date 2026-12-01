@@ -14,9 +14,15 @@
 body { margin: 0; }
 h1 { font-size: 1.75rem; margin: 0 0 1rem; }
 main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem; }
-.topbar { display: flex; justify-content: space-between; align-items: center; background: var(--blue); color: #fff; padding: 0.75rem 1rem; position: sticky; top: 0; z-index: 10; }
-.who { display: flex; gap: 1rem; align-items: center; }
-.badge { background: rgba(255,255,255,.2); border-radius: 4px; padding: 0 .4rem; font-size: .85rem; }
+.topbar { display: flex; align-items: center; gap: 2rem; background: var(--blue); color: #fff; padding: 0 1.5rem; min-height: 3.5rem; position: sticky; top: 0; z-index: 10; }
+.topbar .brand { font-size: 1.15rem; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
+.topbar nav { display: flex; align-self: stretch; gap: .25rem; margin-right: auto; }
+.topbar nav a { display: flex; align-items: center; padding: 0 .9rem; color: #fff; text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; transition: background .15s, border-color .15s; }
+.topbar nav a:hover { background: rgba(255,255,255,.12); border-bottom-color: rgba(255,255,255,.6); }
+.topbar a:focus-visible, .topbar button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.who { display: flex; gap: 1rem; align-items: center; margin-left: auto; }
+.badge { background: rgba(255,255,255,.2); border-radius: 999px; padding: .1rem .6rem; font-size: .8rem; font-weight: 600; margin-left: .4rem; }
+@media (max-width: 40rem) { .topbar { flex-wrap: wrap; gap: .25rem 1rem; padding: .5rem 1rem; } .topbar nav { order: 3; width: 100%; margin: 0; } .topbar nav a { padding: .5rem .75rem; } }
 .card { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 1.5rem; }
 .narrow { max-width: 24rem; margin: 2rem auto; }
 label { display: block; font-weight: 600; margin-bottom: 1rem; }
@@ -50,10 +56,10 @@ input[type='checkbox']:checked::before { transform: rotate(45deg) scale(1); }
 .actions { margin-top: 1.5rem; }
 button { font: inherit; cursor: pointer; background: #007f3b; color: #fff; border: 0; border-radius: 4px; padding: .6rem 1.2rem; }
 button:disabled { opacity: .6; cursor: not-allowed; }
-button.link { background: none; color: #fff; text-decoration: underline; padding: 0; }
+button.link { background: none; color: #fff; text-decoration: none; padding: .35rem .8rem; border: 1px solid rgba(255,255,255,.6); border-radius: 4px; font-weight: 600; }
+button.link:hover { background: rgba(255,255,255,.15); }
 .error { color: var(--error); font-weight: 600; border-left: 4px solid var(--error); padding-left: .75rem; }
 .muted { color: var(--muted); }
-.user{ margin:.5rem 2rem;}
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 @media (max-width: 40rem) { .row { grid-template-columns: 1fr; } }
 

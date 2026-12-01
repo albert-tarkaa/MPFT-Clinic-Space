@@ -1,4 +1,4 @@
-import { Outlet, useNavigate } from 'react-router'
+import { Link, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../Features/Auth/Auth-context'
 
 export function Layout() {
@@ -13,7 +13,13 @@ export function Layout() {
     return (
         <>
             <header className="topbar">
-                <strong>MPFT Clinic Space</strong>
+                <strong className="brand">MPFT Clinic Space</strong>
+                {user?.role === 'Requester' && (
+                    <nav>
+                        <Link to="/requests">My requests</Link>
+                        <Link to="/requests/new">New request</Link>
+                    </nav>
+                )}
                 {user && (
                     <div className="who">
                         <span className="user">
