@@ -13,7 +13,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 h1 { font-size: 1.75rem; margin: 0 0 1rem; }
-main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem; }
+main { max-width: 76rem; margin: 0 auto; padding: 1.5rem 1rem; }
 .topbar { display: flex; align-items: center; gap: 2rem; background: var(--blue); color: #fff; padding: 0 1.5rem; min-height: 3.5rem; position: sticky; top: 0; z-index: 10; }
 .topbar .brand { font-size: 1.15rem; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
 .topbar nav { display: flex; align-self: stretch; gap: .25rem; margin-right: auto; }
@@ -84,3 +84,9 @@ th, td { text-align: left; padding: .75rem 1rem; border-bottom: 1px solid var(--
 th { background: #f7f9fa; font-size: .9rem; }
 tbody tr:last-child td { border-bottom: 0; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; }
+.filter { display: flex; align-items: center; gap: .5rem; margin: 0; font-weight: 600; }
+.filter select { width: auto; margin: 0; }
+button.sort { background: none; color: inherit; padding: 0; font-weight: 700; text-align: left; }
+.decision { display: flex; gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap; align-items: center; }
+.decision .error { flex-basis: 100%; margin: 0; }
+button.reject { background: #d5281b; }

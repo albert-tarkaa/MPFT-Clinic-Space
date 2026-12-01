@@ -1,14 +1,19 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useApi } from '../../libs/useApi'
 import { formatDateTime } from '../../libs/format'
+import { DecisionPanel } from './DecisionPanel'
 import { StatusBadge } from './StatusBadge'
 import type { RequestDetail } from '../../libs/Request/types'
 
 const yesNo = (v: boolean) => (v ? 'Yes' : 'No')
 
-export function RequestDetailPage({ backTo }: { backTo: string }) {
+export function RequestDetailPage({ backTo, canDecide = false }: { backTo: string; canDecide?: boolean }) {
     const { id } = useParams()
-    const { data: r, error, loading } = useApi<RequestDetail>(`/api/requests/${id}`)
+    const { data, error, loading } = useApi<RequestDetail>(`/api/requests/${id}`)
+    // After a decision the API returns the updated request; show that instead of the copy we loaded.
+    const [decided, setDecided] = useState<RequestDetail | null>(null)
+    const r = decided ?? data
 
     return (
         <>
@@ -57,6 +62,8 @@ export function RequestDetailPage({ backTo }: { backTo: string }) {
                             </>
                         )}
                     </tbody></table>
+
+                    {canDecide && r.status === 'Submitted' && <DecisionPanel id={r.id} onDecided={setDecided} />}
                 </div>
             )}
         </>
