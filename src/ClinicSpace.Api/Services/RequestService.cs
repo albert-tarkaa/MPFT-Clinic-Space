@@ -1,11 +1,12 @@
 using ClinicSpace.Api.Contracts;
 using ClinicSpace.Api.Data;
 using ClinicSpace.Api.Domain;
+using ClinicSpace.Api.Email;
 using Microsoft.EntityFrameworkCore;
 
 namespace ClinicSpace.Api.Services;
 
-public sealed class RequestService(ClinicSpaceDbContext db, TimeProvider clock)
+public sealed class RequestService(ClinicSpaceDbContext db, TimeProvider clock, IEmailSender email, ILogger<RequestService> log)
 {
     public const int MaxPageSize = 100;
 
@@ -113,8 +114,8 @@ public sealed class RequestService(ClinicSpaceDbContext db, TimeProvider clock)
         if (decision is not (RequestStatusType.Accepted or RequestStatusType.Rejected))
             throw new ValidationFailedException(new Dictionary<string, string[]> { ["Decision"] = ["Decision must be Accepted or Rejected."] });
 
-        var r = await db.ClinicalSpaceRequests.FirstOrDefaultAsync(x => x.RequestId == id, ct)
-                ?? throw new NotFoundException("Request not found.");
+        var r = await db.ClinicalSpaceRequests.Include(x => x.Requester).FirstOrDefaultAsync(x => x.RequestId == id, ct)
+        ?? throw new NotFoundException("Request not found.");
         if (r.Status != RequestStatusType.Submitted)
             throw new ConflictException($"This request has already been {r.Status.ToString().ToLowerInvariant()}.");
 
@@ -133,7 +134,32 @@ public sealed class RequestService(ClinicSpaceDbContext db, TimeProvider clock)
             throw new ConflictException("This request was changed by someone else. Refresh and try again.");
         }
 
-        return await Detail(db.ClinicalSpaceRequests.AsNoTracking().Where(x => x.RequestId == id)).SingleAsync(ct);
+                var result = await Detail(db.ClinicalSpaceRequests.AsNoTracking().Where(x => x.RequestId == id)).SingleAsync(ct);
+        await NotifyAsync(result, r.Requester.Email, ct);
+        return result;
+    }
+
+    // The decision is already saved, so a failed email must not turn it into an error response.
+    // Trade-off: the notification can be lost. A production design would use an outbox table and a retry worker.
+    private async Task NotifyAsync(RequestDetailDto d, string to, CancellationToken ct)
+    {
+        try
+        {
+            var verb = d.Status.ToString().ToLowerInvariant();
+            await email.SendAsync(new EmailMessage(to,
+                Subject: $"Clinical space request #{d.Id} {verb}",
+                Body: $"""
+                    Hello {d.RequesterName},
+
+                    Your request for {d.Building} ({d.Site}, {d.Region}) on {d.StartUtc:dd MMM yyyy HH:mm} UTC has been {verb} by {d.ReviewedByName}.
+
+                    Clinic Space
+                    """), ct);
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Decision on request {RequestId} saved, but the notification email failed", d.Id);
+        }
     }
 
     private static IQueryable<RequestDetailDto> Detail(IQueryable<ClinicalSpaceRequest> q) =>

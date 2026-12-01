@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using Scalar.AspNetCore;
 using ClinicSpace.Api.Infrastructure;
 using ClinicSpace.Api.Services;
+using ClinicSpace.Api.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -64,6 +65,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RequestService>();
+builder.Services.AddOptions<EmailOptions>().Bind(config.GetSection("Email"));
+if (string.Equals(config["Email:Mode"], "Smtp", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+else
+    builder.Services.AddScoped<IEmailSender, FileEmailSender>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

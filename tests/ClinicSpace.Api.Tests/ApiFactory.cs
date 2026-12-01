@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using System.Net.Http.Json;
 using ClinicSpace.Api.Contracts;
+using ClinicSpace.Api.Email;
 
 namespace ClinicSpace.Api.Tests;
 
@@ -25,6 +26,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public const string DisabledEmail = "dana.disabled@example.test";
     public const string LeaverEmail = "lee.leaver@example.test";
     public const string OtherRequesterEmail = "sam.other@example.test";
+
+    /// <summary>Collects the emails the API would send, so tests can read them. No mail server needed.</summary>
+    public FakeEmailSender Email { get; } = new();
 
     public const string AllowedOrigin = "http://localhost:5173";
 
@@ -50,6 +54,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IDbContextOptionsConfiguration<ClinicSpaceDbContext>>();
             // The in-memory database is not shared between factories, so each test class gets a fresh one.
             services.AddDbContext<ClinicSpaceDbContext>(o => o.UseInMemoryDatabase(databaseName));
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Email);
         });
     }
 
@@ -94,14 +100,30 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 Sites = [new Site { Name = "Derby Hub", Buildings = [new Building { Name = "Fern House" }] }],
             });
 
-            // Work factor 4 is the minimum: the tests stay fast. The login code verifies any bcrypt hash.
-            var hash = BCrypt.Net.BCrypt.HashPassword(Password, 4);
-            db.Users.AddRange(
-            new User { Name = "Riley Requester", Email = RequesterEmail, PasswordHash = hash, Role = RoleType.Requester },
-            new User { Name = "Pat Admin", Email = AdminEmail, PasswordHash = hash, Role = RoleType.Admin },
-            new User { Name = "Dana Disabled", Email = DisabledEmail, PasswordHash = hash, Role = RoleType.Requester, IsActive = false },
-            new User { Name = "Sam Other", Email = OtherRequesterEmail, PasswordHash = hash, Role = RoleType.Requester },
-            new User { Name = "Lee Leaver", Email = LeaverEmail, PasswordHash = hash, Role = RoleType.Requester });
+        // Work factor 4 is the minimum: the tests stay fast. The login code verifies any bcrypt hash.
+        var hash = BCrypt.Net.BCrypt.HashPassword(Password, 4);
+        db.Users.AddRange(
+        new User { Name = "Riley Requester", Email = RequesterEmail, PasswordHash = hash, Role = RoleType.Requester },
+        new User { Name = "Pat Admin", Email = AdminEmail, PasswordHash = hash, Role = RoleType.Admin },
+        new User { Name = "Dana Disabled", Email = DisabledEmail, PasswordHash = hash, Role = RoleType.Requester, IsActive = false },
+        new User { Name = "Sam Other", Email = OtherRequesterEmail, PasswordHash = hash, Role = RoleType.Requester },
+        new User { Name = "Lee Leaver", Email = LeaverEmail, PasswordHash = hash, Role = RoleType.Requester });
         db.SaveChanges();
+    }
+}
+
+public sealed class FakeEmailSender : IEmailSender
+{
+    private readonly List<EmailMessage> _sent = [];
+    public IReadOnlyList<EmailMessage> Sent { get { lock (_sent) return _sent.ToList(); } }
+
+    /// <summary>Set to true to make every send fail, like a mail server that is down.</summary>
+    public bool Fail { get; set; }
+
+    public Task SendAsync(EmailMessage message, CancellationToken ct)
+    {
+        if (Fail) throw new InvalidOperationException("Mail server is down.");
+        lock (_sent) _sent.Add(message);
+        return Task.CompletedTask;
     }
 }

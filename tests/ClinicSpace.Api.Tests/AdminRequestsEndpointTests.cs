@@ -237,5 +237,48 @@ public sealed class AdminRequestsEndpointTests
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
         var still = await s.Requester.GetFromJsonAsync<RequestDetailDto>($"/api/requests/{created.Id}", Json);
         Assert.Equal(RequestStatusType.Accepted, still!.Status);
+        Assert.Single(s.Api.Email.Sent);   // and the requester was not emailed a second, contradictory message
+    }
+
+    // Email
+
+    [Fact]
+    public async Task Decide_EmailsTheRequester_WithTheOutcome()
+    {
+        var s = await Start();
+        var created = await Submit(s.Requester, s.BuildingId);
+
+        await Decide(s.Admin, created.Id, "Rejected");
+
+        var mail = Assert.Single(s.Api.Email.Sent);
+        Assert.Equal(ApiFactory.RequesterEmail, mail.To);
+        Assert.Contains("rejected", mail.Subject);
+        Assert.Contains("Riley Requester", mail.Body);
+    }
+
+    [Fact]
+    public async Task Decide_WhenTheEmailFails_StillSavesTheDecision_AndReturns200()
+    {
+        var s = await Start();
+        s.Api.Email.Fail = true;
+        var created = await Submit(s.Requester, s.BuildingId);
+
+        var response = await Decide(s.Admin, created.Id, "Accepted");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var saved = await s.Requester.GetFromJsonAsync<RequestDetailDto>($"/api/requests/{created.Id}", Json);
+        Assert.Equal(RequestStatusType.Accepted, saved!.Status);
+    }
+
+    [Fact]
+    public async Task Decide_WhenRefused_SendsNoEmail()
+    {
+        var s = await Start();
+        var created = await Submit(s.Requester, s.BuildingId);
+
+        await Decide(s.Requester, created.Id, "Accepted");   // 403
+        await Decide(s.Admin, created.Id, "Submitted");      // 400
+
+        Assert.Empty(s.Api.Email.Sent);
     }
 }

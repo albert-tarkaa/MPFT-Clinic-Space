@@ -43,6 +43,7 @@ ScaffoldingReadMe.txt
 ~$*
 *~
 CodeCoverage/
+sent-emails/
 
 # MSBuild Binary and Structured Log
 *.binlog
