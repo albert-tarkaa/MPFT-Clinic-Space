@@ -2,8 +2,7 @@
 
 MPFT Clinic Space is an app to support staff in requesting clinical areas, and admin staff in processing those requests.
 
-This repository holds the back-end API (ASP.NET Core, .NET 10) with its tests, and a React front end in [web/](web). The database is SQL Server. The back end (database, API and a catch-all mail server) runs in Docker, so a machine needs nothing but Docker to try the API. The front end runs with Node.
-
+This repository holds the back-end API (ASP.NET Core, .NET 10) with its tests, and a React front end in [web/](web). The database is SQL Server. The whole application (database, API, web server and a catch-all mail server) runs in Docker, so a machine needs nothing but Docker to try it. Node is only needed if you want to work on the front end with hot reload.
 
 ## Contents
 
@@ -18,21 +17,18 @@ This repository holds the back-end API (ASP.NET Core, .NET 10) with its tests, a
 - [Security](#security)
 - [Email notifications](#email-notifications)
 - [Testing](#testing)
+- [Assumptions, design decisions and trade-offs](#assumptions-design-decisions-and-trade-offs)
+- [Evidence (screenshots)](#evidence-screenshots)
 - [Project structure](#project-structure)
 - [AI Usage](#ai-usage)
 
 ## Architecture
-
 ```
- Browser / front end            ASP.NET Core API (src/ClinicSpace.Api)             SQL Server 2022
- (http://localhost:5173)                                                           (Docker container)
-┌───────────────────┐   HTTP   ┌───────────────────────────────────────────┐  EF Core ┌──────────────┐
-│ sends the session │ ───────► │ Controllers ─► Services ─► DbContext      │ ───────► │ Regions      │
-│ cookie with every │ ◄─────── │  (Auth, Regions, Requests)                │ ◄─────── │ Sites        │
-│ request           │   JSON   │  JWT read from HttpOnly cookie            │          │ Buildings    │
-└───────────────────┘          └───────────────────────────────────────────┘          │ Users, Roles │
-                                                                                      │ Requests ... │
-                                                                                      └──────────────┘
+ Browser                nginx (web container)                API (internal only)            SQL Server 2022
+ http://localhost:8080 ┌────────────────────┐   /api/*   ┌──────────────────────┐  EF Core ┌──────────────┐
+ ────────────────────► │ serves the React   │ ─────────► │ Controllers ─►       │ ───────► │ Regions ...  │
+ ◄──────────────────── │ build, proxies API │ ◄───────── │ Services ─► DbContext │ ◄─────── │ Requests ... │
+                       └────────────────────┘            └──────────────────────┘          └──────────────┘
 ```
 
 | Layer | Folder | Responsibility |
@@ -72,7 +68,7 @@ Key design decisions:
    | `MSSQL_SA_PASSWORD` | Password for the SQL Server `sa` account. |
    | `APP_DB_PASSWORD` | Password for the `clinicspace_app` login the API uses. |
    | `JWT_KEY` | Key used to sign session tokens (32 or more characters). |
-   | `DB_PORT`, `API_PORT` | Optional. Host ports for SQL Server (default 1433) and the API (default 8080). |
+   | `DB_PORT`, `WEB_PORT` | Optional. Host ports for SQL Server (default 1433) and the app (default 8080). |
 
    Change the demo values before running anywhere other people can reach.
 
@@ -82,13 +78,13 @@ Key design decisions:
    docker compose up --build --wait
    ```
 
-   This starts SQL Server, runs the one-shot `db-init` job (creates the database and app login, applies the EF Core migrations, grants rights, loads the seed data), then starts the API and Mailpit. It is safe to run again.
+   This starts SQL Server, runs the one-shot `db-init` job (creates the database and app login, applies the EF Core migrations, grants rights, loads the seed data), then starts Mailpit, the API and the web server (nginx). The first build takes a few minutes. It is safe to run again.
 
 3. **Open it:**
 
    | What | URL |
    |------|-----|
-   | API | http://localhost:8080 |
+   | The app | http://localhost:8080 |
    | Scalar API docs | http://localhost:8080/scalar/v1 |
    | Sent emails (Mailpit) | http://localhost:8025 |
 
@@ -132,7 +128,9 @@ New migrations: `dotnet ef migrations add <Name> --project src/ClinicSpace.Api`.
 
 The front end is a React 19 + TypeScript app built with Vite, using React Router. It lives in [web/](web).
 
-1. Start the API first (see [Quick start](#quick-start-docker)); it must be on `http://localhost:8080`.
+With Docker running, the app is already served at http://localhost:8080 by nginx. The steps below are only for working on the front end with hot reload.
+
+1. Start the stack first (see [Quick start](#quick-start-docker)); the API is reached through nginx on `http://localhost:8080`.
 2. Then:
 
    ```bash
@@ -143,7 +141,7 @@ The front end is a React 19 + TypeScript app built with Vite, using React Router
 
 3. Open http://localhost:5173 and sign in with a seeded user.
 
-> **Use `localhost` consistently.** The session cookie is per host name, so signing in on `localhost` does not sign you in on `127.0.0.1`. The API's allowed origin is also `http://localhost:5173`, so open the app on `localhost`, not `127.0.0.1`.
+> **Use `localhost` consistently.** The session cookie is per host name, so signing in on `localhost` does not sign you in on `127.0.0.1`. The API only accepts requests from the origins listed in `Security:AllowedOrigins`: `http://localhost:8080` and `http://127.0.0.1:8080` (the nginx app) and `http://localhost:5173` (the Vite dev server). Any other address is refused with "Request origin is not allowed."
 
 | Script | Purpose |
 |--------|---------|
@@ -154,7 +152,8 @@ The front end is a React 19 + TypeScript app built with Vite, using React Router
 
 How it works:
 
-- **Same origin.** The Vite dev server proxies `/api` to `http://localhost:8080`, so the page and the API share one origin. The `HttpOnly`, `SameSite=Strict` session cookie then works with no CORS setup.
+- **Same origin.** In Docker, nginx serves the pages and forwards `/api` to the API; in development the Vite dev server proxies `/api` the same way. Either way the page and the API share one origin, so the `HttpOnly`, `SameSite=Strict` session cookie works with no CORS setup.
+- **Pages.** Requesters get My requests, New request and a request detail page. Admins get the list of all requests (status filter, sortable columns, paging) and the same detail page with Accept and Reject buttons. Form errors from the API are shown next to the field they belong to.
 - **One API client.** `src/api.ts` wraps `fetch`, sends `X-Requested-With: ClinicSpace` on every call (needed for [CSRF protection](#security)) and turns error responses into an `ApiError`.
 - **Auth.** `AuthProvider` restores the session with `GET /api/auth/me` on page load. `RequireRole` guards routes: `/requests` for Requesters and `/admin` for Admins. `/` redirects each person to their own area.
 
@@ -167,7 +166,8 @@ How it works:
 | `db` | SQL Server 2022 Developer (`linux/amd64`, emulated on Apple Silicon). Bound to `127.0.0.1:1433`. Data in the named volume `clinicspace-data`. Health check runs `SELECT 1` through `sqlcmd`. |
 | `db-init` | One-shot job built from `db/Dockerfile`. Runs `db/scripts/` (create database, login, migrations, grants) and `db/seed.sql`, then exits. |
 | `mailpit` | Catches every email the API sends. Nothing is delivered outside. UI on `127.0.0.1:8025`. |
-| `api` | The API, built from `src/ClinicSpace.Api/Dockerfile`. Bound to `127.0.0.1:8080`. |
+| `api` | The API, built from `src/ClinicSpace.Api/Dockerfile`. Not published to the host; it is reached only through `web`. |
+| `web` | nginx serving the built React app (`web/Dockerfile`) and forwarding `/api` and the Scalar docs to the API. The only door into the app, on `127.0.0.1:8080`. |
 | `api-tests` | The test suite in a container (profile `test`). |
 
 ```bash
@@ -232,7 +232,9 @@ If you get a `401`, log in again (the token lasts 60 minutes by default) and che
 ## Security
 
 - **Cookie-only JWT**, `HttpOnly`, `SameSite=Strict`, and `Secure` outside Development.
-- **CSRF protection.** Every state-changing request (anything but GET, HEAD, OPTIONS, TRACE) must send `X-Requested-With: ClinicSpace`. If an `Origin` header is present it must exactly match `Security:AllowedOrigins` (default `http://localhost:5173`; the Compose file sets it to the API's own origin).
+- **CSRF protection.** Every state-changing request (anything but GET, HEAD, OPTIONS, TRACE) must send `X-Requested-With: ClinicSpace`. If an `Origin` header is present it must exactly match `Security:AllowedOrigins` (default `http://localhost:5173`; the Compose file allows `http://localhost:8080`, `http://127.0.0.1:8080` and the Vite dev server).
+- **Security headers.** nginx adds a strict Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff` and a no-referrer policy to the pages it serves.
+- **Role checks on the server.** The front end hides pages a role should not see, but the API enforces access (`[Authorize(Roles = ...)]`). A requester cannot read another requester's request.
 - **Server-side authority.** Requester identity and initial status are never taken from the request body.
 - **Least privilege database login.** In Docker the API connects as `clinicspace_app`, not `sa`.
 
@@ -244,6 +246,13 @@ When an admin decides a request, an email goes to the requester and the budget h
 |------|-----------|
 | `File` (default) | Writes each email as a text file under `Email:OutputDirectory` (`sent-emails`). Needs nothing installed. |
 | `Smtp` | Sends to `Email:SmtpHost`:`Email:SmtpPort`. The Compose file points this at Mailpit, so read the emails at http://localhost:8025. |
+
+
+**Demonstrating it:**
+1. Sign in as Riley (requester) and create a request.
+2. Sign out, then sign in as Pat (admin) and open the request from the admin list.
+3. Click **Accept** (or **Reject**).
+4. Open http://localhost:8025. An email to the requester would be displayed.
 
 ## Testing
 
@@ -261,12 +270,53 @@ Run a subset with a filter:
 dotnet test --filter "FullyQualifiedName~Auth"
 ```
 
+The front end has no automated tests yet (see the trade-offs below). Check it with `npm run build` (type-check and build) and `npm run lint` in `web/`.
+
+## Assumptions, design decisions and trade-offs
+
+**Assumptions**
+- Users are pre-provisioned (seeded from the exercise spreadsheet). There is no sign-up or password reset.
+- A request is for one building and one time window. Overlapping requests for the same building are not checked.
+- Times are entered in the browser's local time zone and stored in UTC.
+- The budget holder is just a name and email for notifications; they have no account.
+
+**Design decisions**
+- **Cookie-only JWT with CSRF defences.** The token lives in an `HttpOnly` cookie, so page JavaScript can never read it, plus a custom header and an `Origin` check on every state-changing call.
+- **One origin.** nginx (and the Vite dev proxy) serve the pages and the API from the same origin, so no CORS is needed.
+- **Server decides identity and status.** The request body never contains who you are or the status.
+- **Other people's requests return 404, not 403,** so ids cannot be probed.
+- **Lists are paged and sorted on the server,** with a sort whitelist and a stable tie-breaker.
+- **Concurrency.** Requests carry a row version; deciding the same request twice returns a 409 instead of overwriting.
+- **Least-privilege database login.** The API can read, insert and update requests but never delete.
+- **Validation in two places.** The form gives immediate feedback; the API re-validates everything and returns field-level errors the form displays.
+
+**Trade-offs and what I would do next**
+- **Email is sent after the decision is saved, in a try/catch.** A mail failure never undoes a decision, but the email can be lost. The production answer is an outbox table plus a background sender.
+- **Email uses a local catch-all server (Mailpit).** Real SMTP credentials and TLS are out of scope.
+- **The Docker demo runs the API in Development mode** (serves the Scalar docs; the cookie works over plain http). Production needs HTTPS, a real secret store and `Production` mode.
+- **No rate limiting on login.** Considered out of scope; it would be the first hardening step.
+- **No front-end automated tests.** The back end has 69 tests; the front end was checked manually and by type-check and lint. Vitest with React Testing Library is the next step.
+- **Two admins racing on one request** is protected by the row version but not covered by an automated test (the in-memory test database cannot enforce it).
+
+## Evidence (screenshots)
+
+Taken from the Docker stack at http://localhost:8080.
+
+| What | Screenshot |
+|------|------------|
+| Login | ![Login](docs/screenshots/01-login.png) |
+| Creating a clinical space request (with validation) | ![New request](docs/screenshots/02-new-request.png) |
+| My requests and statuses | ![My requests](docs/screenshots/03-my-requests.png) |
+| Administrator request list | ![Admin list](docs/screenshots/04-admin-list.png) |
+| Accept / reject a request | ![Decision](docs/screenshots/05-admin-decision.png) |
+| Email notification (Mailpit) | ![Email](docs/screenshots/06-email-accepted.png) |
+
 ## Project structure
 
 ```
 .
 ├── ClinicSpace.sln
-├── docker-compose.yml          db, db-init, mailpit, api, api-tests
+├── docker-compose.yml          db, db-init, mailpit, api, web, api-tests
 ├── .env.example                template for .env
 ├── db/
 │   ├── Dockerfile              db-init image (migrations + seed)
@@ -286,12 +336,16 @@ dotnet test --filter "FullyQualifiedName~Auth"
 │   ├── Services/               RequestService and exceptions
 │   └── Program.cs              service and pipeline setup
 ├── web/                        React + TypeScript + Vite front end
+│   ├── Dockerfile              build the app, serve it with nginx
+│   ├── nginx.conf              static files, SPA fallback, /api proxy
+│   ├── security-headers.inc    headers added by nginx
 │   └── src/
 │       ├── api.ts              fetch wrapper and ApiError
 │       ├── App.tsx             routes
 │       ├── Components/         layout
 │       ├── Features/Auth/      login, auth context, role guard
-│       └── Pages/              placeholder pages
+│       ├── Features/Requests/  new request, my requests, admin list, detail, decision
+│       └── libs/               shared types, useApi hook, date formatting
 └── tests/ClinicSpace.Api.Tests/
     ├── ApiFactory.cs
     ├── AuthEndpointTests.cs
@@ -310,7 +364,6 @@ This project was developed with the help of two AI coding assistants, working al
 
 - **What AI was used for:** scaffolding and writing code (controllers, services, EF Core configuration, DTOs), writing tests, and drafting documentation such as this README.
 - **Human oversight:** all AI-generated changes were reviewed by the developer before being committed. Design decisions, requirements and the final code remain the developer's responsibility.
-- **Attribution:** commits written with Claude carry a `Co-Authored-By` trailer naming Claude. Copilot suggestions made in the editor are not tagged in commits.
 - **Secrets and data:** no real credentials or patient data are shared with the AI tool. The values in `.env.example` and the seed data are demo values only.
 
 ## Licence
